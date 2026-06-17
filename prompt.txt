@@ -1,0 +1,28 @@
+Você é um especialista em UI/UX e desenvolvimento frontend. Vou te descrever uma aplicação de anotações (Notes App) e quero que você gere o código completo em HTML, CSS e JavaScript para ser executado no Electron.
+Referência Visual:
+
+Minha inspiração é um Notes App UI moderno, com visual clean, minimalista e elegante — semelhante ao estilo encontrado no Dribbble/Behance. Pense em apps como Notion, Bear ou Apple Notes, mas com identidade própria.
+O aplicativo deve ter:
+
+Sidebar lateral com lista de notas (título + prévia do texto + data)
+Área principal com editor de texto simples (textarea estilizado)
+Botão para criar nova nota
+Botão para deletar nota
+Campo de busca para filtrar notas
+As notas devem ser salvas no localStorage
+
+Estilo visual desejado:
+
+Paleta de cores escura (dark mode) com tons de roxo/lavanda como destaque
+Tipografia moderna (use Google Fonts — sugestão: Inter ou Plus Jakarta Sans)
+Bordas arredondadas, sombras suaves, espaçamento generoso
+Efeitos de hover nos itens da sidebar
+Barra de busca com ícone integrado
+Layout responsivo ocupando 100% da janela do Electron
+
+Requisitos técnicos:
+
+Tudo em um único arquivo index.html (HTML + CSS interno + JS interno)
+Sem frameworks externos (apenas Google Fonts via CDN é permitido)
+Compatível com Electron (sem dependências de servidor)
+Código limpo, comentado e organizado

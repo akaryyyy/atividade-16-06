@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notes App</title>
+    <!-- Google Fonts: Plus Jakarta Sans (Modern typography) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="header-top">
+                    <h1>Anotações</h1>
+                    <button class="btn-new" id="btn-new" title="Nova Nota">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                </div>
+                <div class="search-container">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" class="search-input" id="search-input" placeholder="Buscar anotações...">
+                </div>
+            </div>
+            <div class="notes-list" id="notes-list">
+                <!-- Notas serão injetadas aqui via JS -->
+            </div>
+        </div>
+
+        <!-- Conteúdo Principal -->
+        <div class="main-content">
+            <!-- View do Editor -->
+            <div id="editor-view" style="display: none; height: 100%; flex-direction: column;">
+                <div class="editor-header">
+                    <button class="btn-delete visible" id="btn-delete" title="Deletar Nota">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        Excluir
+                    </button>
+                </div>
+                <div class="editor-body">
+                    <input type="text" class="note-title-input" id="note-title" placeholder="Título da Nota" autocomplete="off">
+                    <textarea class="note-body-input" id="note-body" placeholder="Comece a digitar sua anotação..."></textarea>
+                </div>
+            </div>
+
+            <!-- View Vazia (Nenhuma nota selecionada) -->
+            <div id="empty-view" class="empty-state">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                    <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+                <p>Selecione ou crie uma nova anotação</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Interno -->
+    <script>
+        // Elementos do DOM
+        const notesListEl = document.getElementById('notes-list');
+        const btnNew = document.getElementById('btn-new');
+        const btnDelete = document.getElementById('btn-delete');
+        const searchInput = document.getElementById('search-input');
+        const noteTitleInput = document.getElementById('note-title');
+        const noteBodyInput = document.getElementById('note-body');
+        const editorView = document.getElementById('editor-view');
+        const emptyView = document.getElementById('empty-view');
+
+        // Estado da Aplicação
+        let notes = JSON.parse(localStorage.getItem('electron_notes_app')) || [];
+        let activeNoteId = null;
+
+        // Inicialização
+        function init() {
+            renderNotesList();
+            setupEventListeners();
+        }
+
+        // Salvar no LocalStorage
+        function saveNotes() {
+            localStorage.setItem('electron_notes_app', JSON.stringify(notes));
+        }
+
+        // Gerar ID Único
+        function generateId() {
+            return Date.now().toString() + Math.random().toString(36).substring(2);
+        }
+
+        // Formatar Data
+        function formatDate(timestamp) {
+            const date = new Date(timestamp);
+            const now = new Date();
+            
+            // Se foi hoje, mostra a hora. Caso contrário, mostra a data.
+            if (date.toDateString() === now.toDateString()) {
+                return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            }
+            return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+        }
+
+        // Renderizar a lista de notas na Sidebar
+        function renderNotesList(filterText = '') {
+            notesListEl.innerHTML = '';
+            
+            const filteredNotes = notes.filter(note => 
+                note.title.toLowerCase().includes(filterText.toLowerCase()) || 
+                note.body.toLowerCase().includes(filterText.toLowerCase())
+            );
+
+            // Ordenar pela última atualização (mais recente primeiro)
+            filteredNotes.sort((a, b) => b.updatedAt - a.updatedAt);
+
+            if (filteredNotes.length === 0) {
+                notesListEl.innerHTML = `
+                    <div class="empty-list">
+                        ${filterText ? 'Nenhuma nota encontrada.' : 'Nenhuma nota criada ainda.'}
+                    </div>
+                `;
+                return;
+            }
+
+            filteredNotes.forEach(note => {
+                const noteEl = document.createElement('div');
+                noteEl.className = `note-item ${note.id === activeNoteId ? 'active' : ''}`;
+                
+                const title = note.title.trim() || 'Nova Nota Sem Título';
+                const preview = note.body.trim() || 'Sem conteúdo adicional...';
+                
+                noteEl.innerHTML = `
+                    <div class="note-item-title">${title}</div>
+                    <div class="note-item-preview">${preview}</div>
+                    <div class="note-item-date">${formatDate(note.updatedAt)}</div>
+                `;
+
+                noteEl.addEventListener('click', () => selectNote(note.id));
+                notesListEl.appendChild(noteEl);
+            });
+        }
+
+        // Criar Nova Nota
+        function createNote() {
+            const newNote = {
+                id: generateId(),
+                title: '',
+                body: '',
+                createdAt: Date.now(),
+                updatedAt: Date.now()
+            };
+            
+            notes.unshift(newNote); // Adiciona no começo
+            saveNotes();
+            
+            searchInput.value = ''; // Limpa a busca ao criar nota
+            selectNote(newNote.id);
+            
+            // Foca no input de título
+            setTimeout(() => {
+                noteTitleInput.focus();
+            }, 50);
+        }
+
+        // Selecionar Nota
+        function selectNote(id) {
+            activeNoteId = id;
+            const note = notes.find(n => n.id === id);
+            
+            if (note) {
+                noteTitleInput.value = note.title;
+                noteBodyInput.value = note.body;
+                
+                editorView.style.display = 'flex';
+                emptyView.style.display = 'none';
+                
+                renderNotesList(searchInput.value); // Re-renderiza para atualizar o estado active
+            }
+        }
+
+        // Deletar Nota
+        function deleteNote() {
+            if (!activeNoteId) return;
+            
+            const index = notes.findIndex(n => n.id === activeNoteId);
+            if (index !== -1) {
+                notes.splice(index, 1);
+                saveNotes();
+                
+                activeNoteId = null;
+                editorView.style.display = 'none';
+                emptyView.style.display = 'flex';
+                
+                renderNotesList(searchInput.value);
+            }
+        }
+
+        // Atualizar Nota Atual
+        function updateNote() {
+            if (!activeNoteId) return;
+            
+            const note = notes.find(n => n.id === activeNoteId);
+            if (note) {
+                note.title = noteTitleInput.value;
+                note.body = noteBodyInput.value;
+                note.updatedAt = Date.now();
+                
+                saveNotes();
+                renderNotesList(searchInput.value);
+            }
+        }
+
+        // Configurar Eventos
+        function setupEventListeners() {
+            btnNew.addEventListener('click', createNote);
+            btnDelete.addEventListener('click', deleteNote);
+            
+            // Filtro de Busca
+            searchInput.addEventListener('input', (e) => {
+                renderNotesList(e.target.value);
+            });
+
+            // Auto-save com Debounce ao digitar
+            let timeout = null;
+            const handleInput = () => {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => {
+                    updateNote();
+                }, 300); // Salva após 300ms que parou de digitar
+            };
+
+            noteTitleInput.addEventListener('input', handleInput);
+            noteBodyInput.addEventListener('input', handleInput);
+        }
+
+        // Iniciar Aplicação
+        init();
+    </script>
+</body>
+</html>
